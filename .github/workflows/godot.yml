@@ -1,0 +1,65 @@
+name: Godot
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  headless:
+    name: Godot headless
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GODOT_RELEASE: 4.8-stable
+      GODOT_SHA512: 3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Download Godot
+        run: |
+          cd "$RUNNER_TEMP"
+          archive="Godot_v${GODOT_RELEASE}_linux.x86_64.zip"
+          release="https://github.com/godotengine/godot-builds/releases/download/${GODOT_RELEASE}"
+          curl --fail --silent --show-error --location --retry 3 "$release/$archive" --output "$archive"
+          printf '%s  %s\n' "$GODOT_SHA512" "$archive" | sha512sum --check
+          unzip -q "$archive"
+          install -m 755 "${archive%.zip}" "$RUNNER_TEMP/dgc-godot"
+      - name: Build headless runtime image
+        run: |
+          docker build --tag dgc-godot-headless:"$GODOT_RELEASE" - <<'DOCKERFILE'
+          FROM ubuntu:24.04
+          RUN apt-get update \
+              && apt-get install -y --no-install-recommends fontconfig \
+              && rm -rf /var/lib/apt/lists/*
+          DOCKERFILE
+      - name: Import project and load scenes
+        run: |
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --user "$(id -u):$(id -g)" \
+            --cpus 2 --memory 2g --pids-limit 256 \
+            --tmpfs /tmp:rw,nosuid,nodev,size=1g,mode=1777 \
+            --env HOME=/tmp \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/generated,target=/input,readonly" \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/.github/check_scenes.gd,target=/check_scenes.gd,readonly" \
+            --mount "type=bind,source=$RUNNER_TEMP/dgc-godot,target=/godot,readonly" \
+            dgc-godot-headless:"$GODOT_RELEASE" bash -euo pipefail -c '
+              cp -R /input /tmp/project
+              check() {
+                if ! /godot --headless --path /tmp/project "$@" > /tmp/godot.log 2>&1; then
+                  cat /tmp/godot.log
+                  return 1
+                fi
+                cat /tmp/godot.log
+                if grep -Eq "^(SCRIPT |SHADER )?ERROR:" /tmp/godot.log; then
+                  return 1
+                fi
+              }
+              check --import
+              check --script /check_scenes.gd
+            '

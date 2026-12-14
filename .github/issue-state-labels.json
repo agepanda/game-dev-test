@@ -1,0 +1,14 @@
+[
+  { "name": "OPEN", "color": "0366D6" },
+  { "name": "PLANNING", "color": "5319E7" },
+  { "name": "WAITING_SPEC_APPROVAL", "color": "FBCA04" },
+  { "name": "READY", "color": "0E8A16" },
+  { "name": "IN_PROGRESS", "color": "1D76DB" },
+  { "name": "QA_REVIEW", "color": "5319E7" },
+  { "name": "PR_CREATED", "color": "0366D6" },
+  { "name": "WAITING_HUMAN_REVIEW", "color": "FBCA04" },
+  { "name": "MERGED", "color": "0E8A16" },
+  { "name": "BLOCKED", "color": "B60205" },
+  { "name": "PAUSED", "color": "D4C5F9" },
+  { "name": "CANCELLED", "color": "6A737D" }
+]

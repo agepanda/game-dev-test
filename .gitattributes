@@ -1,0 +1,2 @@
+# 素材の対象拡張子は M6 で決定する。
+[attr]lfs filter=lfs diff=lfs merge=lfs -text
